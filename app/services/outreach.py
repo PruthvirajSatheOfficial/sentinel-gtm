@@ -1,51 +1,25 @@
-from dotenv import load_dotenv
-from google import genai
-from google.genai import types
-from app.models.gtm_models import Account as AccountModel, OutreachBrief as OutreachBriefModel
+from app.models.gtm_models import Account, OutreachBrief
+from app.services import llm
+from app.services.scoring import describe_signals
 
-load_dotenv()
-client = genai.Client()
+SYSTEM_PROMPT = (
+    "You are a concise B2B GTM sales strategist. Write actionable, personalized outreach briefs "
+    "for account executives, grounded only in the given data."
+)
 
 
-def generate_outreach_brief(account: AccountModel) -> OutreachBriefModel:
-    intents = account.buying_intents
-    intent_text = (
-        ", ".join([i.intent_category for i in intents if i.intent_category])
-        if intents
-        else "General Market Research"
+def generate_outreach_brief(account: Account) -> OutreachBrief:
+    intents = sorted(account.buying_intents, key=lambda intent: intent.intent_score, reverse=True)
+    signals = ", ".join(f"{i.intent_category} ({i.intent_score}/100)" for i in intents)
+    prompt = (
+        f"Account: {account.name}\n"
+        f"Domain: {account.domain}\n"
+        f"Industry: {account.industry or 'Unknown'}\n"
+        f"Recent activity: {describe_signals(account)}\n"
+        f"Buying intents: {signals or 'General market research'}\n\n"
+        "Include why to reach out now, the key value proposition, and 2-3 discovery questions."
     )
-
-    system_instruction = (
-        "You are a concise B2B GTM sales strategist. Write actionable, personalized "
-        "outreach briefs for account executives based on target account details and "
-        "buying intent signals. Keep it clear, structured, and grounded in the given data."
-    )
-
-    prompt = f"""Write a concise outreach brief for this account:
-
-- Account Name: {account.name}
-- Domain: {account.domain or "N/A"}
-- Industry: {account.industry or "N/A"}
-- Buying Intents: {intent_text}
-
-Include:
-1. Why reach out now (tied to the buying intents)
-2. Key angle / value proposition
-3. 2-3 short discovery questions or talking points
-"""
-
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            temperature=0.7,
-        ),
-    )
-
-    brief_text = (response.text or "").strip() or "Outreach brief could not be generated."
-
-    return OutreachBriefModel(
-        account_id=account.id,
-        brief_content=brief_text,
-    )
+    text = (llm.generate(prompt, system_instruction=SYSTEM_PROMPT).text or "").strip()
+    if not text:
+        raise llm.LLMError("AI provider returned an empty brief")
+    return OutreachBrief(account_id=account.id, brief_content=text)
