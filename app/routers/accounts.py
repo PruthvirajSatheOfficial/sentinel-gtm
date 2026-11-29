@@ -1,46 +1,57 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.security import require_api_key
 from app.db.database import get_db
-from app.models.gtm_models import Account as AccountModel
-from app.schemas.gtm_schemas import Account as AccountSchema, AccountCreate as AccountCreateSchema, AccountUpdate as AccountUpdateSchema
+from app.models.gtm_models import Account
+from app.routers.dependencies import get_account_or_404
+from app.schemas import gtm_schemas as schemas
 
-router = APIRouter(
-    prefix="/accounts",
-    tags=["accounts"])
+router = APIRouter(prefix="/accounts", tags=["Accounts"])
 
-@router.post("/create", response_model=AccountSchema)
-def create_account(account: AccountCreateSchema, db: Session = Depends(get_db)):
-    existing_account = db.query(AccountModel).filter(AccountModel.domain == account.domain).first()
-    if existing_account:
-        raise HTTPException(status_code=400, detail="Account with this domain already exists")
-    db_account = AccountModel(**account.model_dump())
-    db.add(db_account)
+
+def commit_account(db: Session, account: Account) -> Account:
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Account with this domain already exists")
+    db.refresh(account)
+    return account
+
+
+@router.post("/create", response_model=schemas.Account, status_code=201, dependencies=[Depends(require_api_key)])
+def create_account(payload: schemas.AccountCreate, db: Session = Depends(get_db)):
+    account = Account(**payload.model_dump())
+    db.add(account)
+    return commit_account(db, account)
+
+
+@router.get("/", response_model=List[schemas.Account])
+def list_accounts(skip: int = Query(0, ge=0), limit: int = Query(10, ge=1, le=100), db: Session = Depends(get_db)):
+    return db.query(Account).order_by(Account.id).offset(skip).limit(limit).all()
+
+
+@router.get("/{account_id}", response_model=schemas.Account)
+def get_account(account: Account = Depends(get_account_or_404)):
+    return account
+
+
+@router.put("/{account_id}", response_model=schemas.Account, dependencies=[Depends(require_api_key)])
+def update_account(
+    payload: schemas.AccountUpdate,
+    account: Account = Depends(get_account_or_404),
+    db: Session = Depends(get_db),
+):
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(account, key, value)
+    return commit_account(db, account)
+
+
+@router.delete("/{account_id}", status_code=204, dependencies=[Depends(require_api_key)])
+def delete_account(account: Account = Depends(get_account_or_404), db: Session = Depends(get_db)):
+    db.delete(account)
     db.commit()
-    db.refresh(db_account)
-    return db_account
-
-@router.get("/{account_id}", response_model=AccountSchema)
-def get_account(account_id: int, db: Session = Depends(get_db)):
-    db_account = db.query(AccountModel).filter(AccountModel.id == account_id).first()
-    if db_account is None:
-        raise HTTPException(status_code=404, detail="Account not found")
-    return db_account
-
-@router.get("/", response_model=List[AccountSchema])
-def get_accounts(skip: int = 0, limit: int = 10, db: Session = Depends(get_db)):
-    accounts = db.query(AccountModel).offset(skip).limit(limit).all()
-    return accounts
-
-@router.put("/{account_id}", response_model=AccountSchema)
-def update_account(account_id: int, account: AccountUpdateSchema , db : Session = Depends(get_db)):
-    db_account = db.query(AccountModel).filter(AccountModel.id == account_id).first()
-    if db_account is None:
-        raise HTTPException(status_code=404, detail="Account not found")
-    updated_account = account.model_dump(exclude_unset=True)
-    for key, value in updated_account.items():
-        setattr(db_account, key, value)
-    db.commit()
-    db.refresh(db_account) 
-    return db_account
