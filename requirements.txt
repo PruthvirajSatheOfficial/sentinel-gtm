@@ -5,7 +5,7 @@ pydantic
 python-dotenv
 httpx
 rapidfuzz
-anthropic
 psycopg2-binary
-pytest.e
 google-genai
+pytest
+python-multipart
