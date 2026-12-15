@@ -35,8 +35,6 @@ Create a `.env` file in the project root:
 docker compose up --build
 ```
 
-On Linux, first rename `DockerFile` to `Dockerfile` (`git mv DockerFile Dockerfile`).
-
 API docs: http://localhost:8000/docs
 
 ## Run locally
@@ -68,7 +66,7 @@ curl -X POST http://localhost:8000/ingest/event \
 | POST | `/ingest/event`, `/ingest/batch`, `/ingest/csv` | Yes |
 | POST | `/ingest/webhook/{source}` | `X-Signature-SHA256` HMAC |
 | GET | `/insights/hot-leads`, `/insights/accounts/{id}` | No |
-| GET | `/buying_intents/{id}`, `/outreach-briefs/{id}` | No |
+| GET | `/buying_intents/{id}`, `/outreach-briefs/{id}` | Yes |
 | POST | `/buying_intents/{id}` | Yes |
 | POST | `/outreach-briefs/{id}` | No |
 
