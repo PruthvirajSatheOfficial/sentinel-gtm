@@ -1,4 +1,5 @@
 # SentinelGTM
+[![SentinelGTM CI](https://github.com/PruthvirajSatheOfficial/sentinel-gtm/actions/workflows/ci.yml/badge.svg)](https://github.com/PruthvirajSatheOfficial/sentinel-gtm/actions/workflows/ci.yml)
 
 A FastAPI backend for go-to-market teams. It collects buying signals about company accounts, scores them, flags hot leads, and uses Google Gemini to suggest buying intents and write outreach briefs.
 
@@ -66,9 +67,9 @@ curl -X POST http://localhost:8000/ingest/event \
 | POST | `/ingest/event`, `/ingest/batch`, `/ingest/csv` | Yes |
 | POST | `/ingest/webhook/{source}` | `X-Signature-SHA256` HMAC |
 | GET | `/insights/hot-leads`, `/insights/accounts/{id}` | No |
-| GET | `/buying_intents/{id}`, `/outreach-briefs/{id}` | Yes |
+| GET | `/buying_intents/{id}`, `/outreach-briefs/{id}` | No |
 | POST | `/buying_intents/{id}` | Yes |
-| POST | `/outreach-briefs/{id}` | No |
+| POST | `/outreach-briefs/{id}` | Yes |
 
 **Signal types and weights:** `website_visit` 5, `content_download` 10, `job_posting` 15, `pricing_view` 20, `funding_round` 25, `demo_request` 40.
 
