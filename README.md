@@ -12,7 +12,7 @@ A FastAPI backend for go-to-market teams. It collects buying signals about compa
 - Hot-lead alerts to an outbound webhook
 - AI buying intents (fuzzy-deduplicated) and outreach briefs
 
-**Stack:** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 16, Gemini, RapidFuzz, pytest
+**Stack:** Python 3.12, FastAPI, SQLAlchemy, PostgreSQL 16, Alembic, Gemini, RapidFuzz, pytest
 
 ## Configuration
 
@@ -35,6 +35,7 @@ Create a `.env` file in the project root:
 ```bash
 docker compose up --build
 ```
+Docker Compose starts PostgreSQL, applies pending database migrations using Alembic, and starts the FastAPI application only after the migrations complete successfully.
 
 API docs: http://localhost:8000/docs
 
@@ -44,10 +45,33 @@ API docs: http://localhost:8000/docs
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 docker compose up -d db
+alembic upgrade head
 uvicorn app.main:app --reload
 ```
+## Database Migrations
 
-Tables are created on startup.
+Database schema changes are managed exclusively through Alembic.
+
+Apply pending migrations:
+
+```bash
+alembic upgrade head
+```
+
+Check the current database revision:
+
+```bash
+alembic current
+```
+
+Generate a migration after changing SQLAlchemy models:
+
+```bash
+alembic revision --autogenerate -m "description"
+```
+
+Review generated migrations before applying them.
+
 
 ## Example
 
