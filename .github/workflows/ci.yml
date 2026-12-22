@@ -52,8 +52,8 @@ jobs:
           --health-retries 10
 
     env:
-      DATABASE_URL: postgresql://postgres:test-password@localhost:5432/sentinel_test
-      POSTGRES_TEST_URL: postgresql://postgres:test-password@localhost:5432/sentinel_test
+      DATABASE_URL: postgresql+psycopg2://postgres:test-password@localhost:5432/sentinel_test
+      POSTGRES_TEST_URL: postgresql+psycopg2://postgres:test-password@localhost:5432/sentinel_test
 
     steps:
       - uses: actions/checkout@v4
