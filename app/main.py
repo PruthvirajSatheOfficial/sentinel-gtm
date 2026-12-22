@@ -1,19 +1,20 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends
 from fastapi.responses import JSONResponse
 from app.routers import accounts, buying_intents, ingestion, insights, outreach_briefs
 from app.services.llm import LLMError
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from app.db.database import engine
+from app.core.security import require_api_key
 
 
 app = FastAPI(title="SentinelGTM API", version="1.0")
 
-app.include_router(accounts.router)
-app.include_router(buying_intents.router)
-app.include_router(outreach_briefs.router)
+app.include_router(accounts.router, dependencies=[Depends(require_api_key)])
+app.include_router(buying_intents.router, dependencies=[Depends(require_api_key)])
+app.include_router(outreach_briefs.router, dependencies=[Depends(require_api_key)])
+app.include_router(insights.router, dependencies=[Depends(require_api_key)])
 app.include_router(ingestion.router)
-app.include_router(insights.router)
 
 
 @app.exception_handler(LLMError)
