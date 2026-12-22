@@ -19,16 +19,29 @@ class SignalType(str, Enum):
 class SignalIn(BaseModel):
     domain: str
     signal_type: SignalType
-    company_name: Optional[str] = None
-    title: Optional[str] = None
-    external_id: Optional[str] = None
+    company_name: Optional[str] = Field(default=None, max_length=200)
+    title: Optional[str] = Field(default=None, max_length=500)
+    external_id: Optional[str] = Field(default=None, max_length=255)
     occurred_at: Optional[datetime.datetime] = None
+
+    @field_validator("occurred_at")
+    @classmethod
+    def validate_timestamp(cls, value):
+        if value is None:
+            return value
+
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=datetime.timezone.utc)
+
+        if value > datetime.datetime.now(datetime.timezone.utc):
+            raise ValueError("Signal timestamp cannot be in the future")
+
+        return value
 
     @field_validator("domain")
     @classmethod
     def clean_domain(cls, value: str) -> str:
         return normalize_domain(value)
-
 
 class SignalBatch(BaseModel):
     events: List[SignalIn] = Field(min_length=1, max_length=500)
